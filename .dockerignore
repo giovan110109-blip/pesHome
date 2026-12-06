@@ -1,0 +1,8 @@
+.git
+.DS_Store
+.env*
+.playwright-cli
+dist
+installers
+node_modules
+output
