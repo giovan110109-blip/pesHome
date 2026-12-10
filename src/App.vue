@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import SpritePet from './SpritePet.vue'
 import { featureSections } from './features.js'
 
@@ -70,6 +70,26 @@ const faq = [
   { question: '为什么好友看不到我导入的动作？', answer: '普通导入只在本机生效，不会替你公开。要分享素材请使用公开入口；要让好友发某个动作给你，请进一步在动作的用途里设置「好友提醒」。' },
   { question: '记不住从哪里进入功能？', answer: '右键桌宠就有「桌宠聊天」「角色选择」「动作」「我的定时提醒」和「本机 MCP」等入口。若隐藏了底部按钮，也能从同一个菜单恢复。' },
 ]
+
+
+const guideFromHash = () => featureSections.find((section) => window.location.hash === '#guide-' + section.id)?.id
+const activeGuideId = ref(guideFromHash() || featureSections[0].id)
+const activeGuide = computed(() => featureSections.find((section) => section.id === activeGuideId.value))
+const guideRoles = { desk: 'tiger', friends: 'jingjing', games: 'tiger', reminders: 'jingjing', customize: 'aqiang', 'getting-started': 'tiger' }
+function selectGuide(event, id) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  activeGuideId.value = id
+  if (window.location.hash !== '#guide-' + id) window.history.pushState(null, '', '#guide-' + id)
+}
+function syncGuide() {
+  activeGuideId.value = guideFromHash() || featureSections[0].id
+}
+onMounted(() => {
+  window.addEventListener('hashchange', syncGuide)
+  if (guideFromHash() && !onDownloadPage) document.getElementById('features')?.scrollIntoView({ behavior: 'instant' })
+})
+onBeforeUnmount(() => window.removeEventListener('hashchange', syncGuide))
 
 const menuOpen = ref(false)
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -296,22 +316,32 @@ function sendDemo() {
         <h2 id="features-title">这只桌宠都能做什么？</h2>
         <p>从摆上桌到拉好友开一局。这里按真实客户端写，告诉你能做什么，也告诉你从哪里打开。</p>
       </div>
-      <nav class="guide-index" aria-label="功能手册目录">
-        <a v-for="item in featureSections" :key="item.id" :href="'#guide-' + item.id">{{ item.label }}</a>
-      </nav>
-      <div class="guide-grid">
-        <article v-for="item in featureSections" :id="'guide-' + item.id" :key="item.id" class="guide-card">
-          <div class="guide-head">
-            <span class="guide-icon"><img :src="brand(item.icon)" width="29" height="29" alt="" loading="lazy" /></span>
-            <div><p class="guide-label">{{ item.label }}</p><h3>{{ item.title }}</h3></div>
-          </div>
-          <p class="guide-intro">{{ item.intro }}</p>
-          <dl class="guide-list">
-            <div v-for="[title, detail] in item.features" :key="title">
-              <dt>{{ title }}</dt>
-              <dd>{{ detail }}</dd>
+      <div class="guide-layout">
+        <nav class="guide-index" aria-label="功能手册目录">
+          <a v-for="item in featureSections" :key="item.id" :href="'#guide-' + item.id"
+            :aria-current="activeGuideId === item.id ? 'true' : undefined"
+            aria-controls="guide-detail" @click="selectGuide($event, item.id)">
+            <img :src="brand(item.icon)" width="24" height="24" alt="" loading="lazy" />
+            <span>{{ item.label }}</span>
+          </a>
+        </nav>
+        <article id="guide-detail" class="guide-card" aria-labelledby="guide-detail-title">
+          <div class="guide-stage" :data-guide="activeGuide.id">
+            <div class="guide-stage-copy">
+              <p class="guide-label">{{ activeGuide.label }}</p>
+              <h3 id="guide-detail-title">{{ activeGuide.title }}</h3>
+              <p class="guide-intro">{{ activeGuide.intro }}</p>
             </div>
-          </dl>
+            <div class="guide-mascot" aria-hidden="true">
+              <SpritePet :role="guideRoles[activeGuide.id]" motion="idle" />
+            </div>
+          </div>
+          <ol class="guide-list">
+            <li v-for="([title, detail], index) in activeGuide.features" :key="title">
+              <span class="guide-number" aria-hidden="true">0{{ index + 1 }}</span>
+              <div><h4>{{ title }}</h4><p>{{ detail }}</p></div>
+            </li>
+          </ol>
         </article>
       </div>
     </section>
