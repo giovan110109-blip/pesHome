@@ -628,3 +628,40 @@ section[id], #faq { scroll-margin-top: 26px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* Detailed guide, styled to match the existing paper and paw palette. */
+.desktop-nav { gap: clamp(16px, 2.25vw, 35px); }
+.feature-guide { padding-block: clamp(48px, 7vw, 88px); }
+.feature-guide > .section-title { max-width: 690px; }
+.guide-index { display: flex; flex-wrap: wrap; gap: 9px; margin: 24px 0 20px; }
+.guide-index a {
+  display: inline-flex; min-height: 40px; align-items: center; padding: 6px 13px;
+  border: 1px solid #ebcfb5; border-radius: 9px; background: #fff3e3;
+  color: #744228; font-size: .875rem; font-weight: 650;
+}
+.guide-index a:hover { background: #ffead4; }
+.guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.guide-card {
+  scroll-margin-top: 24px; padding: clamp(18px, 2.6vw, 29px); border: 1px solid var(--line);
+  border-radius: 17px; background: #fffdf8; box-shadow: 0 3px 0 #f1e1d0;
+}
+.guide-card:target { border-color: #c77b4b; }
+.guide-head { display: flex; gap: 12px; align-items: center; }
+.guide-icon {
+  display: grid; place-items: center; width: 43px; height: 43px; border-radius: 10px;
+  flex: 0 0 43px; background: #fff1df;
+}
+.guide-label { color: var(--accent); font-size: .78rem; font-weight: 700; }
+.guide-head h3 { margin-top: 3px; font-size: clamp(1.09rem, 1.9vw, 1.38rem); line-height: 1.36; }
+.guide-intro { margin-top: 12px; color: var(--muted); line-height: 1.68; font-size: .93rem; }
+.guide-list { margin: 15px 0 0; }
+.guide-list > div { border-top: 1px solid #f0e0d0; padding-top: 12px; margin-top: 12px; }
+.guide-list dt { font-size: .93rem; font-weight: 740; line-height: 1.48; }
+.guide-list dd { margin: 5px 0 0; color: #694f41; font-size: .9rem; line-height: 1.72; }
+.release-link { text-align: center; margin: 17px auto 0; color: var(--accent); font-size: .91rem; }
+.release-link a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .guide-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .guide-index { margin-top: 18px; }
+  .guide-index a { min-height: 42px; }
+}

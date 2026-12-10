@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import SpritePet from './SpritePet.vue'
+import { featureSections } from './features.js'
 
 const brand = (file) => `https://serve.giovan.cn/uploads/brand/v1/${file}`
 const blog = 'https://www.giovan.cn/'
@@ -8,7 +9,7 @@ const onDownloadPage = /^\/download(?:\/index\.html|\/)?$/.test(window.location.
 const homeLink = onDownloadPage ? '/' : '#top'
 const homeSection = (target) => onDownloadPage ? '/' + target : target
 const releaseDownloads = 'https://github.com/giovan110109-blip/pets-releases/releases/download'
-const fallbackVersion = '0.2.17'
+const fallbackVersion = '0.2.26'
 const releaseVersion = ref(fallbackVersion)
 const platforms = [
   { name: 'Windows', arch: 'x64', format: 'x64.exe', guide: '下载后，双击 .exe 文件并按提示安装。' },
@@ -17,7 +18,6 @@ const platforms = [
 const releaseRequest = new AbortController()
 
 onMounted(async () => {
-  if (!onDownloadPage) return
   const timeout = window.setTimeout(() => releaseRequest.abort(), 7000)
   try {
     const res = await fetch('https://api.github.com/repos/giovan110109-blip/pets-releases/releases/latest', { signal: releaseRequest.signal })
@@ -27,7 +27,11 @@ onMounted(async () => {
     if (!match || release.draft || release.prerelease || !Array.isArray(release.assets)) return
     if (match[1].localeCompare(fallbackVersion, 'en', { numeric: true }) < 0) return
     // 双端附件都已上传才显示新版本；地址始终用固定仓库拼接。
-    const expected = ['latest.yml', ...platforms.map((platform) => `Pets-Setup-${match[1]}-${platform.format}`), `Pets-Setup-${match[1]}-x64.exe.blockmap`]
+    const expected = [
+      'latest.yml', 'latest.json', ...platforms.map((platform) => `Pets-Setup-${match[1]}-${platform.format}`),
+      `Pets-Setup-${match[1]}-x64.exe.blockmap`, `Pets-Setup-${match[1]}-x64.exe.sig`,
+      `Pets-Tauri-${match[1]}-arm64.app.tar.gz`, `Pets-Tauri-${match[1]}-arm64.app.tar.gz.sig`,
+    ]
     if (expected.every((name) => release.assets.some((asset) => asset.name === name && asset.state === 'uploaded' && asset.size > 0))) {
       releaseVersion.value = match[1]
     }
@@ -43,6 +47,7 @@ const navigation = [
   { target: '#roles', label: '角色展示' },
   { target: '#play', label: '互动玩法' },
   { target: '#create', label: '动作创作' },
+  { target: '#features', label: '功能手册' },
 ]
 const highlights = [
   { target: '#roles', icon: 'interface/home.png', title: '住在桌角', text: '陪你忙，也陪你放空' },
@@ -60,9 +65,10 @@ const interactions = [
   { id: 'water', title: '好友提醒', button: '提醒好友喝水', icon: 'actions/notifications.png', motion: 'water', message: '该喝口水啦。' },
 ]
 const faq = [
-  { question: '需要登录才能用吗？', answer: '打开应用就能看到默认小老虎。登录后可以换角色、添加好友，使用聊天、动作库和创作功能。' },
-  { question: '在哪里设置定时提醒？', answer: '登录后，在桌宠菜单打开「我的定时提醒」，选择时间、文字和动作。这个提醒只在当前账号和这台电脑上生效。' },
-  { question: '为什么好友看不到我导入的动作？', answer: '导入的动作默认只在本机使用。想让好友发送这个动作，需要手动公开入库，在设置中勾选「好友可以发给我」并保存。' },
+  { question: '不登录能用什么？', answer: '可以先使用默认醒酒器、拖动和点击角色。换角色、聊天、好友互动、动作库、个人定时提醒与本机 MCP 要登录。' },
+  { question: '关掉更新提示后，怎么继续安装？', answer: '右键桌宠，Mac 点「安装并重启」，Windows 点「退出并安装」。已验签的下载不会因为关掉提示而重下；若安装失败，可打开安装包文件夹或从这里下载后覆盖安装。' },
+  { question: '为什么好友看不到我导入的动作？', answer: '普通导入只在本机生效，不会替你公开。要分享素材请使用公开入口；要让好友发某个动作给你，请进一步在动作的用途里设置「好友提醒」。' },
+  { question: '记不住从哪里进入功能？', answer: '右键桌宠就有「桌宠聊天」「角色选择」「动作」「我的定时提醒」和「本机 MCP」等入口。若隐藏了底部按钮，也能从同一个菜单恢复。' },
 ]
 
 const menuOpen = ref(false)
@@ -149,7 +155,7 @@ function sendDemo() {
           <span>也会替你</span>
           <span><em>打招呼</em>的桌宠。</span>
         </h1>
-        <p class="hero-description">忙的时候，它提醒你喝水和休息。想朋友了，就让它送一颗爱心，敲敲对方的桌角。</p>
+        <p class="hero-description">忙的时候，它提醒你喝水和休息。想朋友了，就送颗爱心、跑去串个门，或者在聊天里约一局。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="/download/"><img :src="brand('actions/download.png')" alt="" width="24" height="24" />查看下载</a>
           <a class="btn btn-light" href="#play"><img :src="brand('interface/pointing.webp')" alt="" width="23" height="23" />看它怎么玩</a>
@@ -226,7 +232,7 @@ function sendDemo() {
         <div class="section-title">
           <p class="eyebrow"><img :src="brand('reactions/love.webp')" width="23" height="23" alt="" />好友互动</p>
           <h2 id="play-title">把关心送到<br />好友的桌角。</h2>
-          <p>登录并添加好友后，可以送爱心、敲敲，或者提醒对方喝口水。消息到了，对方的小伙伴就会有自己的反应。</p>
+          <p>添加好友后，可以送爱心、敲敲、串门送花，还能在聊天里约一局。先试试这三个小演示，看看关心怎么送到对方桌上。</p>
           <div class="demo-options" role="group" aria-label="选择互动演示">
             <button v-for="item in interactions" :key="item.id" type="button"
               :aria-pressed="selectedDemo.id === item.id" @click="chooseDemo(item)">
@@ -261,7 +267,7 @@ function sendDemo() {
       <div class="section-title">
         <p class="eyebrow"><img :src="brand('interface/stack.webp')" width="23" height="23" alt="" />动作创作</p>
         <h2 id="create-title">给它一个<br />只有它会做的动作。</h2>
-        <p>给喜欢的角色添加新动作。先预览效果，满意后再导入动作库。</p>
+        <p>从原尺寸参考图开始，给喜欢的角色画新动作。透明图集先预览，再导入动作库；导入不等于公开。</p>
         <button class="btn btn-light" type="button" @click="creatorPlay++">
           <img :src="brand('actions/refresh.png')" alt="" width="22" height="22" />播放打字动作
         </button>
@@ -284,6 +290,32 @@ function sendDemo() {
       </div>
     </section>
 
+    <section id="features" class="feature-guide shell" aria-labelledby="features-title">
+      <div class="section-title">
+        <p class="eyebrow"><img :src="brand('paw.png')" width="21" height="21" alt="" />桌角功能手册</p>
+        <h2 id="features-title">这只桌宠都能做什么？</h2>
+        <p>从摆上桌到拉好友开一局。这里按真实客户端写，告诉你能做什么，也告诉你从哪里打开。</p>
+      </div>
+      <nav class="guide-index" aria-label="功能手册目录">
+        <a v-for="item in featureSections" :key="item.id" :href="'#guide-' + item.id">{{ item.label }}</a>
+      </nav>
+      <div class="guide-grid">
+        <article v-for="item in featureSections" :id="'guide-' + item.id" :key="item.id" class="guide-card">
+          <div class="guide-head">
+            <span class="guide-icon"><img :src="brand(item.icon)" width="29" height="29" alt="" loading="lazy" /></span>
+            <div><p class="guide-label">{{ item.label }}</p><h3>{{ item.title }}</h3></div>
+          </div>
+          <p class="guide-intro">{{ item.intro }}</p>
+          <dl class="guide-list">
+            <div v-for="[title, detail] in item.features" :key="title">
+              <dt>{{ title }}</dt>
+              <dd>{{ detail }}</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
     </template>
 
     <section id="download" class="downloads" aria-labelledby="download-title">
@@ -291,7 +323,7 @@ function sendDemo() {
         <div class="section-title centered">
           <component :is="onDownloadPage ? 'h1' : 'h2'" id="download-title">下载醒酒器桌宠</component>
           <p>选择与你电脑匹配的版本下载安装。</p>
-          <p v-if="onDownloadPage">从 0.2.13 升级：先退出桌宠，再下载安装。从 0.2.14 起，可在桌宠菜单中检查更新，下载完成后手动安装。</p>
+          <p v-if="onDownloadPage">装过旧版？右键点「检查更新」。新版会在后台下载并验签，完成后再问是否安装。需要手动更新时，先退出桌宠再覆盖安装。</p>
         </div>
         <div class="download-grid">
           <article v-for="platform in platforms" :key="platform.name" class="download-card">
@@ -304,6 +336,7 @@ function sendDemo() {
             </div>
           </article>
         </div>
+        <p class="release-link"><a :href="`https://github.com/giovan110109-blip/pets-releases/releases/tag/v${releaseVersion}`">查看 {{ releaseVersion }} 更新日志和完整附件</a></p>
         <div id="faq" class="faq">
           <h3>常见问题</h3>
           <details v-for="item in faq" :key="item.question">
