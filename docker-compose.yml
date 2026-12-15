@@ -4,8 +4,6 @@ services:
     container_name: peshome-client
     ports:
       - "40007:80"
-    volumes:
-      - ./installers:/srv/installers:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/download/"]
