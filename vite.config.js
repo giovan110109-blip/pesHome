@@ -8,6 +8,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: fileURLToPath(new URL('./index.html', import.meta.url)),
+        admin: fileURLToPath(new URL('./admin/index.html', import.meta.url)),
         download: fileURLToPath(new URL('./download/index.html', import.meta.url)),
       },
     },

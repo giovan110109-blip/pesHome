@@ -1,0 +1,31 @@
+.admin-shell { width: min(62rem, calc(100% - 2rem)); margin: 0 auto 3rem; }
+.admin-top, .admin-section-head, .admin-game, .admin-game-name, .admin-actions { display: flex; align-items: center; gap: .75rem; }
+.admin-top, .admin-section-head, .admin-game { justify-content: space-between; }
+.admin-top { min-height: 4.5rem; }
+.admin-card, .admin-dialog { display: grid; gap: 1rem; color: var(--ink); background: #fffaf4; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 3vw, 2rem); }
+.admin-login { max-width: 27rem; margin: 5vh auto 0; }
+.admin-form { display: grid; gap: .65rem; padding-block: .25rem; }
+.admin-form label { font-weight: 600; }
+.admin-form input:not([type=file]) { min-width: 0; width: 100%; min-height: 2.75rem; border: 1px solid var(--line); border-radius: .55rem; background: #fff; font: inherit; padding: .6rem .65rem; }
+.admin-actions, .admin-game-name { flex-wrap: wrap; }
+.admin-quiet { display: inline-flex; align-items: center; min-height: 2.5rem; border: 0; background: transparent; padding-inline: .35rem; color: var(--accent); font-weight: 650; }
+.admin-quiet:hover:not(:disabled) { text-decoration: underline; }
+.admin-games { list-style: none; padding: 0; margin: 0; }
+.admin-game { padding-block: .7rem; border-block-end: 1px solid var(--line); }
+.admin-game-name { overflow-wrap: anywhere; flex: 1 1 9rem; }
+.admin-status { border: 1px solid var(--line); border-radius: 2rem; color: var(--muted); padding: .2rem .55rem; font-size: .85rem; }
+.admin-empty, .admin-note { color: var(--muted); }
+.admin-error { border: 1px solid #e4bca4; border-radius: .55rem; background: #fff0e6; padding: .65rem .8rem; color: #873605; overflow-wrap: anywhere; }
+.admin-file { position: relative; cursor: pointer; }
+.admin-file:focus-within { outline: 2px solid #d27537; outline-offset: 4px; }
+.admin-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.admin-file[aria-disabled=true], .admin-shell button:disabled { opacity: .58; cursor: not-allowed; }
+.admin-dialog[open] { width: min(44rem, calc(100% - 1.5rem)); max-height: 90vh; overflow: auto; }
+.admin-dialog::backdrop { background: #301a1680; }
+.admin-confirm[open] { position: fixed; inset: min(18vh, 8rem) 0 auto; z-index: 5; width: min(26rem, calc(100% - 1.5rem)); box-shadow: 0 .7rem 3rem #301a1650; }
+.admin-frame { width: 100%; height: min(62vh, 35rem); border-radius: .55rem; border: 1px solid var(--line); background: #fff; }
+@media(max-width: 37rem) {
+  .admin-section-head, .admin-game { flex-wrap: wrap; }
+  .admin-section-head .admin-actions { gap: .45rem; }
+  .admin-shell .btn { min-height: 2.6rem; padding: .5rem .75rem; }
+}

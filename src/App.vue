@@ -5,6 +5,7 @@ import { featureSections } from './features.js'
 
 const brand = (file) => `https://serve.giovan.cn/uploads/brand/v1/${file}`
 const blog = 'https://www.giovan.cn/'
+const showGameAdmin = import.meta.env.VITE_PET_GAME_PLUGINS_ADMIN === '1'
 const onDownloadPage = /^\/download(?:\/index\.html|\/)?$/.test(window.location.pathname)
 const homeLink = onDownloadPage ? '/' : '#top'
 const homeSection = (target) => onDownloadPage ? '/' + target : target
@@ -387,6 +388,7 @@ function sendDemo() {
       <nav class="footer-nav" aria-label="页脚导航">
         <a :href="blog">博客</a>
         <a href="#faq">常见问题</a>
+        <a v-if="showGameAdmin" class="footer-admin" href="/admin/">后台管理</a>
       </nav>
     </div>
   </footer>

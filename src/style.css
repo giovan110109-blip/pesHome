@@ -531,6 +531,7 @@ section[id], #faq { scroll-margin-top: 26px; }
 .faq details[open] summary img { transform: rotate(180deg); }
 .faq details p { color: var(--muted); margin: 0 0 13px; line-height: 1.75; }
 
+.footer-admin { border: 1px solid var(--line); border-radius: .55rem; padding: .45rem .65rem; }
 .site-footer { border-top: 1px solid var(--line); background: #fffaf3; }
 .footer-inner { display: flex; align-items: center; justify-content: space-between; min-height: 72px; gap: 15px; }
 .footer-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 0.875rem; }

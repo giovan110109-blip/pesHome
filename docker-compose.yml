@@ -1,6 +1,12 @@
 services:
   client:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_PET_GAME_PLUGINS_ADMIN: ${PETS_SITE_ADMIN_ENABLED:-0}
+        VITE_GIOVAN_GAME_PLUGIN_ASSET_ORIGIN: ${PETS_SITE_ADMIN_ASSET_ORIGIN:-}
+    environment:
+      PETS_SITE_ADMIN_ENABLED: ${PETS_SITE_ADMIN_ENABLED:-0}
     container_name: peshome-client
     ports:
       - "40007:80"
