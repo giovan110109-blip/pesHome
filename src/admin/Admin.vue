@@ -1,11 +1,27 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Preview from './Preview.vue'
 import { ApiError, importPlugin, loginPet, logoutPet, publishPlugin, sessionPet, startPreview, unpublishPlugin, versions } from './api.js'
 
 const username = ref('')
 const password = ref('')
-const stage = ref('login')
+const sessionKey = 'peshome.admin.session.v1'
+const isSessionToken = (value) => typeof value === 'string' && /^pets_[0-9a-f]{64}$/i.test(value)
+const savedSession = () => {
+  try {
+    const value = window.sessionStorage.getItem(sessionKey)
+    if (isSessionToken(value)) return value
+    if (value !== null) window.sessionStorage.removeItem(sessionKey)
+  } catch { /* Storage unavailable: use a memory-only login. */ }
+  return ''
+}
+const changeSavedSession = (value) => {
+  try {
+    if (value) window.sessionStorage.setItem(sessionKey, value)
+    else window.sessionStorage.removeItem(sessionKey)
+  } catch { /* Memory-only mode still works without browser storage. */ }
+}
+const stage = ref(savedSession() ? 'restore' : 'login')
 const entries = ref([])
 const playerAvailable = ref(false)
 const message = ref('')
@@ -20,7 +36,8 @@ const statusName = { draft: '草稿', published: '已发布', archived: '历史�
 const publishName = (v) => v.status === 'archived' ? '切回此版本' : '发布'
 const submitLabel = computed(() => busy.value ? '正在验证…' : '进入后台')
 
-function clearSession() {
+function clearSession({ forget = true } = {}) {
+  if (forget) changeSavedSession('')
   token = ''
   preview.value = null
   entries.value = []
@@ -31,7 +48,7 @@ function clearSession() {
 
 function report(error, task) {
   const status = error instanceof ApiError ? error.status : 0
-  if (stage.value === 'manage' && (status === 401 || status === 403)) {
+  if ((stage.value === 'manage' || stage.value === 'restore') && (status === 401 || status === 403)) {
     clearSession()
     stage.value = 'login'
   }
@@ -62,21 +79,40 @@ async function refresh() {
   playerAvailable.value = data.playerAvailable === true
 }
 
+async function openManagement(candidate) {
+  // A stored token is only a hint; the server must recheck both permissions.
+  await sessionPet(candidate, controller.signal)
+  const authorized = await versions(candidate, controller.signal)
+  if (!Array.isArray(authorized?.versions) || controller.signal.aborted) throw Error()
+  token = candidate
+  entries.value = authorized.versions
+  playerAvailable.value = authorized.playerAvailable === true
+  changeSavedSession(candidate)
+  stage.value = 'manage'
+}
+
+function restoreSession() {
+  return run(async () => {
+    const candidate = savedSession()
+    if (candidate) await openManagement(candidate)
+    else useOtherAccount()
+  }, 'restore')
+}
+
+function useOtherAccount() {
+  clearSession()
+  message.value = ''
+  stage.value = 'login'
+}
+
 function signIn() {
   return run(async () => {
     let candidate = ''
     try {
       const data = await loginPet(username.value.trim(), password.value, controller.signal)
-      if (typeof data?.token !== 'string' || !/^pets_[0-9a-f]{64}$/i.test(data.token)) throw Error()
+      if (!isSessionToken(data?.token)) throw Error()
       candidate = data.token
-      // 登录成功不等于管理员：服务器必须先校验产品会话，再认可实际管理权限。
-      await sessionPet(candidate, controller.signal)
-      const authorized = await versions(candidate, controller.signal)
-      if (!Array.isArray(authorized?.versions)) throw Error()
-      token = candidate
-      entries.value = authorized.versions
-      playerAvailable.value = authorized.playerAvailable === true
-      stage.value = 'manage'
+      await openManagement(candidate)
     } catch (error) {
       if (candidate) void logoutPet(candidate, controller.signal).catch(() => {})
       clearSession()
@@ -127,7 +163,7 @@ function closePreview() {
 }
 
 function deniedPreview(status) {
-  closePreview()
+  preview.value = null
   report(new ApiError(status), 'preview')
 }
 
@@ -143,9 +179,12 @@ function apply() {
   }, 'publish')
 }
 
+onMounted(() => {
+  if (stage.value === 'restore') void restoreSession()
+})
 onBeforeUnmount(() => {
   controller.abort()
-  clearSession()
+  clearSession({ forget: false })
 })
 </script>
 
@@ -159,7 +198,16 @@ onBeforeUnmount(() => {
       <button v-if="stage === 'manage'" class="admin-quiet" :disabled="busy" @click="signOut">退出登录</button>
       <a v-else class="admin-quiet" href="/">返回官网</a>
     </header>
-    <section v-if="stage === 'login'" class="admin-card admin-login">
+    <section v-if="stage === 'restore'" class="admin-card admin-login">
+      <h1>小游戏后台</h1>
+      <p v-if="message" class="admin-error" role="alert">{{ message }}</p>
+      <p v-else role="status">正在恢复登录…</p>
+      <div v-if="message" class="admin-actions">
+        <button class="btn btn-primary" :disabled="busy" @click="restoreSession">重试</button>
+        <button class="btn btn-light" :disabled="busy" @click="useOtherAccount">重新登录</button>
+      </div>
+    </section>
+    <section v-else-if="stage === 'login'" class="admin-card admin-login">
       <h1>小游戏后台</h1>
       <form class="admin-form" @submit.prevent="signIn">
         <label for="admin-user">桌宠账号</label>
