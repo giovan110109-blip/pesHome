@@ -5,8 +5,15 @@ services:
     ports:
       - "40007:80"
     restart: unless-stopped
+    networks:
+      - pets_gateway
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/download/"]
       interval: 10s
       timeout: 3s
       retries: 3
+
+networks:
+  pets_gateway:
+    external: true
+    name: homepage_homepage-network

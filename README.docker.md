@@ -7,6 +7,8 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
+官网后台的窄 API 路由通过已有外部 Docker 网络 `homepage_homepage-network` 连接桌宠网关 `pets-backend-canary-gateway:9000`。请先确保该网络和网关已由现有部署启动；官网不会创建或发布网关。官网的公开 HTTPS 入口、后台鉴权和安装包下载方式不变。
+
 - [官网首页](http://localhost:40007/)
 - [下载页](http://localhost:40007/download/)
 
