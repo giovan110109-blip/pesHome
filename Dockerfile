@@ -7,13 +7,10 @@ COPY index.html vite.config.js ./
 COPY download/ ./download/
 COPY admin/ ./admin/
 COPY src/ ./src/
-ARG VITE_PET_GAME_PLUGINS_ADMIN=0
-ENV VITE_PET_GAME_PLUGINS_ADMIN=${VITE_PET_GAME_PLUGINS_ADMIN}
 RUN npm run build
 
 FROM nginx:1.28-alpine
 
-ENV PETS_SITE_ADMIN_ENABLED=0
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx/pets-admin.proxy.conf /etc/nginx/pets-admin.proxy.conf
 COPY --from=builder /app/dist/ /usr/share/nginx/html/

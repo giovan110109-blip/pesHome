@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
 import Preview from './Preview.vue'
-import { ACTIVE, ApiError, importPlugin, loginPet, logoutPet, publishPlugin, sessionPet, startPreview, unpublishPlugin, versions } from './api.js'
+import { ApiError, importPlugin, loginPet, logoutPet, publishPlugin, sessionPet, startPreview, unpublishPlugin, versions } from './api.js'
 
 const username = ref('')
 const password = ref('')
@@ -47,7 +47,7 @@ function report(error, task) {
 }
 
 async function run(fn, task) {
-  if (!ACTIVE || busy.value || controller.signal.aborted) return
+  if (busy.value || controller.signal.aborted) return
   busy.value = true
   message.value = ''
   note.value = ''
@@ -159,11 +159,7 @@ onBeforeUnmount(() => {
       <button v-if="stage === 'manage'" class="admin-quiet" :disabled="busy" @click="signOut">退出登录</button>
       <a v-else class="admin-quiet" href="/">返回官网</a>
     </header>
-    <section v-if="!ACTIVE" class="admin-card admin-login">
-      <h1>小游戏后台未启用</h1>
-      <a class="btn btn-light" href="/">返回醒酒器桌宠</a>
-    </section>
-    <section v-else-if="stage === 'login'" class="admin-card admin-login">
+    <section v-if="stage === 'login'" class="admin-card admin-login">
       <h1>小游戏后台</h1>
       <form class="admin-form" @submit.prevent="signIn">
         <label for="admin-user">桌宠账号</label>

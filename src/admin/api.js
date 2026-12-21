@@ -1,8 +1,5 @@
 const pets = '/api/pets/auth'
 const plugins = '/api/admin/pet-game-plugins'
-const ACTIVE = import.meta.env.VITE_PET_GAME_PLUGINS_ADMIN === '1'
-
-export { ACTIVE }
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -12,7 +9,6 @@ export class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', token, body, signal, type = 'application/json', responseLimit } = {}) {
-  if (!ACTIVE) throw new ApiError(404, '小游戏后台未启用')
   const headers = { Accept: 'application/json' }
   if (token) headers.Authorization = 'Bearer ' + token
   if (body !== undefined) headers['Content-Type'] = type
