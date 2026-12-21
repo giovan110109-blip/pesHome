@@ -1,11 +1,12 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref, toRaw } from 'vue'
-import { ApiError, previewAction, previewRoom } from './api.js'
+import { ApiError, previewAction, previewBundle, previewRoom } from './api.js'
+import { previewDocument } from './previewBundle.js'
 const props = defineProps({ version: Object, preview: Object, session: String })
 const emit = defineEmits(['close', 'denied'])
 const frame = ref()
 const dialog = ref()
-const src = ref('')
+const source = ref('')
 const problem = ref('')
 const connected = ref(false)
 const controller = new AbortController()
@@ -25,14 +26,14 @@ function stop(message = '') {
   window.clearTimeout(timer)
   port?.close()
   port = null
-  src.value = ''
+  source.value = ''
   problem.value = message
 }
 
 // 只给游戏它当前可见的规则视图，不透出房间标识、预览凭据或后台会话。
 function view(r) {
   return {
-    selfSeat: r.selfSeat, turnSeat: r.turnSeat, status: r.status, revision: r.revision,
+    mode: r.mode, selfSeat: r.selfSeat, turnSeat: r.turnSeat, status: r.status, revision: r.revision,
     deadlineAt: r.deadlineAt, serverNow: r.serverNow, gameState: structuredClone(toRaw(r.gameState)),
     result: r.result ? { winnerSeat: r.result.winnerSeat, reason: r.result.reason } : null,
   }
@@ -119,26 +120,36 @@ function onLoad() {
   bind()
 }
 
-onMounted(() => {
+onMounted(async () => {
   dialog.value.showModal()
+  if (!window.isSecureContext || !('credentialless' in HTMLIFrameElement.prototype) || typeof MessageChannel !== 'function') {
+    stop('当前浏览器不支持无凭证隔离预览。请用支持此功能的浏览器。')
+    return
+  }
   try {
-    if (!/^[a-f0-9]{48}$/.test(props.preview.token)) throw new Error()
-    const configured = import.meta.env.VITE_GIOVAN_GAME_PLUGIN_ASSET_ORIGIN?.trim()
-    if (!configured) { stop('尚未配置独立预览资源站点。'); return }
-    const assets = new URL(configured)
-    const site = assets.hostname.toLowerCase().replace(/\.$/, '')
-    if (assets.protocol !== 'https:' || assets.username || assets.password || assets.pathname !== '/' || assets.search || assets.hash || site === 'giovan.cn' || site.endsWith('.giovan.cn') || site === window.location.hostname) throw new Error()
-    const u = new URL(props.preview.entryUrl)
-    const prefix = '/game-plugins/preview/' + encodeURIComponent(props.preview.token) + '/'
-    if (u.origin !== assets.origin || u.username || u.password || u.search || u.hash || !u.pathname.startsWith(prefix) || !/^[a-zA-Z0-9_./-]+\.html?$/.test(u.pathname.slice(prefix.length))) throw new Error()
-    if (!window.isSecureContext || !('credentialless' in HTMLIFrameElement.prototype) || typeof MessageChannel !== 'function') {
-      stop('当前浏览器不支持无凭证隔离预览。请用支持此功能的浏览器。')
+    if (!/^[a-f0-9]{48}$/.test(props.preview.token) || props.preview.previewTransport !== 'bundle') {
+      stop('小游戏后端尚未开放内嵌预览。')
       return
     }
+    const timeout = window.setTimeout(() => stop('预览加载超时，请重试。'), 35000)
+    timer = timeout
+    const bundle = await previewBundle(props.version, props.preview.token, props.session, controller.signal)
+    if (stopped) return
+    const html = previewDocument(bundle)
+    window.clearTimeout(timeout)
     window.addEventListener('message', hello)
     timer = window.setTimeout(() => stop('游戏未就绪，请检查包的入口和 SDK。'), 15000)
-    src.value = u.href
-  } catch { stop('预览地址无效或未配置。') }
+    // 这里永远不导航到上传域或 API；只在不透明 origin 内运行这个已封装文档。
+    source.value = html
+  } catch (error) {
+    if (stopped) return
+    if (error instanceof ApiError && [401, 403].includes(error.status)) {
+      stop()
+      emit('denied', error.status)
+    } else if (error instanceof ApiError && error.status === 413) stop('预览包超过大小限制。')
+    else if (error instanceof ApiError) stop('暂时无法加载预览包。')
+    else stop(error.message || '预览包格式无效。')
+  }
 })
 onBeforeUnmount(() => stop())
 </script>
@@ -152,7 +163,7 @@ onBeforeUnmount(() => stop())
     <p v-if="problem" class="admin-error" role="alert">{{ problem }}</p>
     <template v-else>
       <p v-if="!connected" role="status">正在连接预览房…</p>
-      <iframe v-if="src" ref="frame" :src="src" sandbox="allow-scripts" credentialless="" referrerpolicy="no-referrer" allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'" class="admin-frame" title="隔离小游戏预览" @load="onLoad" />
+      <iframe v-if="source" ref="frame" :srcdoc="source" sandbox="allow-scripts" credentialless="" referrerpolicy="no-referrer" allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'" class="admin-frame" title="隔离小游戏预览" @load="onLoad" />
     </template>
   </dialog>
 </template>

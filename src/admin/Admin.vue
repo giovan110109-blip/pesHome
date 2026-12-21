@@ -7,6 +7,7 @@ const username = ref('')
 const password = ref('')
 const stage = ref('login')
 const entries = ref([])
+const playerAvailable = ref(false)
 const message = ref('')
 const note = ref('')
 const busy = ref(false)
@@ -23,6 +24,7 @@ function clearSession() {
   token = ''
   preview.value = null
   entries.value = []
+  playerAvailable.value = false
   approval.value = null
   password.value = ''
 }
@@ -39,6 +41,7 @@ function report(error, task) {
     : status === 409 ? '版本或预览状态已变化。请刷新后再试。'
     : status === 413 ? '游戏包超过大小限制。'
     : status === 400 || status === 415 || status === 422 ? '校验未通过。请检查游戏包清单、资源和规则参数。'
+    : status === 503 && error.message === '小游戏后端尚未开放内嵌预览。' ? error.message
     : status === 429 ? '操作太频繁，请稍后再试。'
     : '暂时连不上桌宠服务，请稍后再试。'
 }
@@ -56,6 +59,7 @@ async function refresh() {
   const data = await versions(token, controller.signal)
   if (!Array.isArray(data?.versions)) throw Error()
   entries.value = data.versions
+  playerAvailable.value = data.playerAvailable === true
 }
 
 function signIn() {
@@ -71,6 +75,7 @@ function signIn() {
       if (!Array.isArray(authorized?.versions)) throw Error()
       token = candidate
       entries.value = authorized.versions
+      playerAvailable.value = authorized.playerAvailable === true
       stage.value = 'manage'
     } catch (error) {
       if (candidate) void logoutPet(candidate, controller.signal).catch(() => {})
@@ -111,7 +116,7 @@ function upload(event) {
 function start(version) {
   return run(async () => {
     const data = await startPreview(version, token, controller.signal)
-    if (!data?.preview?.token || !data.preview.room?.gameState || !data.preview.entryUrl) throw Error()
+    if (!data?.preview?.token || !data.preview.room?.gameState || data.preview.previewTransport !== 'bundle') throw new ApiError(503, '小游戏后端尚未开放内嵌预览。')
     preview.value = { version, preview: data.preview }
   }, 'preview')
 }
@@ -180,6 +185,7 @@ onBeforeUnmount(() => {
           <button class="btn btn-light" :disabled="busy" @click="run(refresh)">刷新</button>
         </div>
       </div>
+      <p v-if="!playerAvailable" class="admin-note">可以导入、预览和发布；桌宠大厅入口未开放。</p>
       <p v-if="uploading" role="status">正在上传并校验…</p>
       <p v-else-if="note" class="admin-note" role="status">{{ note }}</p>
       <p v-if="message" class="admin-error" role="alert">{{ message }}</p>
