@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import Preview from './Preview.vue'
 import { ApiError, importPlugin, loginPet, logoutPet, publishPlugin, sessionPet, startPreview, unpublishPlugin, versions } from './api.js'
 
@@ -33,11 +33,34 @@ const approval = ref(null)
 const controller = new AbortController()
 let token = ''
 const statusName = { draft: '草稿', published: '已发布', archived: '历史版本' }
+const query = ref('')
+const filter = ref('all')
+const confirmDialog = ref(null)
+const filters = { all: '全部', ...statusName }
+const modeNames = { 'shared-care': '共同养成', 'turn-based': '回合对战', cooperative: '合作经营' }
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+const visible = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  return entries.value.filter(v => (filter.value === 'all' || v.status === filter.value)
+    && [v.name, v.id, v.version].some(text => text.toLowerCase().includes(keyword)))
+})
+function resetFilters() {
+  query.value = ''
+  filter.value = 'all'
+}
+async function confirmAction(version) {
+  const current = entries.value.find(v => v.id === version.id && v.status === 'published')
+  const unpublish = version.status === 'published'
+  approval.value = { version, unpublish, current, label: unpublish ? '下架' : publishName(version) }
+  await nextTick()
+  confirmDialog.value?.showModal()
+}
 const publishName = (v) => v.status === 'archived' ? '切回此版本' : '发布'
 const submitLabel = computed(() => busy.value ? '正在验证…' : '进入后台')
 
 function clearSession({ forget = true } = {}) {
   if (forget) changeSavedSession('')
+  resetFilters()
   token = ''
   preview.value = null
   entries.value = []
@@ -55,7 +78,8 @@ function report(error, task) {
   message.value = status === 401 ? (task === 'login' ? '账号或密码不正确，或会话已失效。' : '桌宠会话已失效，请重新登录。')
     : status === 403 ? '当前账号缺少桌宠使用权限或小游戏管理权限。'
     : status === 404 ? '小游戏后台未启用，或版本已不可用。'
-    : status === 409 ? '版本或预览状态已变化。请刷新后再试。'
+    : status === 409 && task === 'upload' ? '此游戏版本已存在，请更新版本号后再导入。'
+    : status === 409 ? '版本状态已变化，请刷新列表后再试。'
     : status === 413 ? '游戏包超过大小限制。'
     : status === 400 || status === 415 || status === 422 ? '校验未通过。请检查游戏包清单、资源和规则参数。'
     : status === 503 && error.message === '小游戏后端尚未开放内嵌预览。' ? error.message
@@ -134,6 +158,7 @@ function upload(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file) return
+  note.value = ''
   if (!/\.zip$/i.test(file.name) || !file.size || file.size > 20 * 1024 * 1024) {
     message.value = '请选择不超过 20 MiB 的 ZIP 文件。'
     return
@@ -143,7 +168,8 @@ function upload(event) {
     try {
       const data = await importPlugin(file, token, controller.signal)
       if (!data?.version?.id) throw Error()
-      note.value = '草稿已导入，尚未发布。'
+      resetFilters()
+      note.value = data.version.name + ' v' + data.version.version + ' 已导入，可直接发布。'
       await refresh()
     } finally { uploading.value = false }
   }, 'upload')
@@ -174,7 +200,7 @@ function apply() {
   void run(async () => {
     if (p.unpublish) await unpublishPlugin(p.version, token, controller.signal)
     else await publishPlugin(p.version, token, controller.signal)
-    note.value = p.unpublish ? '游戏已下架。' : '发布版本已切换。'
+    note.value = p.version.name + ' v' + p.version.version + (p.unpublish ? ' 已下架。' : ' 已发布。')
     await refresh()
   }, 'publish')
 }
@@ -218,42 +244,71 @@ onBeforeUnmount(() => {
         <button type="submit" class="btn btn-primary" :disabled="busy">{{ submitLabel }}</button>
       </form>
     </section>
-    <section v-else class="admin-card">
+    <section v-else class="library">
       <div class="admin-section-head">
-        <h1>小游戏管理</h1>
+        <div>
+          <h1>小游戏管理</h1>
+          <p class="availability" :class="{ online: playerAvailable }">{{ playerAvailable ? '桌宠大厅已开放' : '桌宠大厅未开放，发布后暂不对玩家展示' }}</p>
+        </div>
         <div class="admin-actions">
+          <button class="btn btn-light" :disabled="busy" @click="run(refresh)">刷新</button>
           <label class="btn btn-primary admin-file" :aria-disabled="busy">
-            导入 ZIP
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6"/></svg>
+            {{ uploading ? '正在导入…' : '导入 ZIP' }}
             <input type="file" aria-label="导入 ZIP" accept=".zip,application/zip" :disabled="busy" @change="upload" />
           </label>
-          <button class="btn btn-light" :disabled="busy" @click="run(refresh)">刷新</button>
         </div>
       </div>
-      <p v-if="!playerAvailable" class="admin-note">可以导入、预览和发布；桌宠大厅入口未开放。</p>
-      <p v-if="uploading" role="status">正在上传并校验…</p>
-      <p v-else-if="note" class="admin-note" role="status">{{ note }}</p>
+      <p v-if="note" class="admin-note" role="status">{{ note }}</p>
       <p v-if="message" class="admin-error" role="alert">{{ message }}</p>
-      <p v-if="!entries.length" class="admin-empty">暂无扩展游戏</p>
-      <ul v-else class="admin-games" aria-label="扩展游戏版本">
-        <li v-for="v in entries" :key="v.id + '@' + v.version" class="admin-game">
-          <div class="admin-game-name"><strong>{{ v.name }}</strong><span>{{ v.version }}</span><span class="admin-status">{{ statusName[v.status] ?? '不可用' }}</span></div>
-          <div class="admin-actions">
-            <button class="admin-quiet" :disabled="busy" @click="start(v)">预览</button>
-            <button v-if="v.status === 'published'" class="admin-quiet" :disabled="busy" @click="approval = { version: v, unpublish: true }">下架</button>
-            <button v-else-if="v.status === 'draft' || v.status === 'archived'" class="admin-quiet" :disabled="busy || !v.previewed" :title="!v.previewed ? '先完成双人预览' : ''" @click="approval = { version: v, unpublish: false }">{{ publishName(v) }}</button>
+      <div class="library-panel">
+        <div class="toolbar">
+          <div class="filters" aria-label="版本状态" role="group">
+            <button v-for="(title, key) in filters" :key="key" :aria-pressed="filter === key" @click="filter = key">
+              {{ title }} <small>{{ key === 'all' ? entries.length : entries.filter(v => v.status === key).length }}</small>
+            </button>
           </div>
-        </li>
-      </ul>
+          <label class="search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input v-model="query" type="search" aria-label="搜索游戏名称、ID 或版本" placeholder="搜索名称、ID 或版本" />
+          </label>
+        </div>
+        <div v-if="!visible.length" class="admin-empty">
+          <template v-if="entries.length">没有匹配的版本 <button class="admin-quiet" @click="resetFilters">清除筛选</button></template>
+          <template v-else>还没有游戏。导入 20 MiB 以内的 ZIP 即可创建草稿。</template>
+        </div>
+        <template v-else>
+          <div class="version-row columns" aria-hidden="true"><span>游戏 / ID</span><span>版本</span><span>状态</span><span>导入时间</span><span>操作</span></div>
+          <ul class="admin-games" aria-label="扩展游戏版本">
+            <li v-for="v in visible" :key="v.id + '@' + v.version" class="version-row">
+              <div class="identity">
+                <span class="game-icon" :data-mode="v.manifest?.mode" aria-hidden="true">{{ Array.from(v.name)[0] }}</span>
+                <div><strong>{{ v.name }}</strong><small>{{ v.id }}</small></div>
+              </div>
+              <div class="version">v{{ v.version }}<small>{{ modeNames[v.manifest?.mode] || v.manifest?.mode }}</small></div>
+              <span class="admin-status" :data-status="v.status">{{ statusName[v.status] ?? '不可用' }}</span>
+              <time :datetime="v.createdAt">{{ dateFormat.format(new Date(v.createdAt)) }}</time>
+              <div class="admin-actions">
+                <button class="admin-quiet" :disabled="busy" @click="start(v)">预览</button>
+                <button v-if="statusName[v.status]" class="release" :data-status="v.status" :disabled="busy" @click="confirmAction(v)">{{ v.status === 'published' ? '下架' : publishName(v) }}</button>
+              </div>
+            </li>
+          </ul>
+        </template>
+      </div>
     </section>
 
     <Preview v-if="preview" :key="preview.preview.token" :version="preview.version" :preview="preview.preview" :session="token" @close="closePreview" @denied="deniedPreview" />
-    <dialog v-if="approval" open class="admin-dialog admin-confirm" aria-labelledby="admin-confirm-title" @keydown.esc="approval = null">
-      <h2 id="admin-confirm-title">{{ approval.unpublish ? '确认下架' : '确认' + publishName(approval.version) }}</h2>
-      <p>{{ approval.version.name }} · {{ approval.version.version }}</p>
-      <p>只影响新邀请，不修改已开始的对局。</p>
+    <dialog v-if="approval" ref="confirmDialog" class="admin-dialog admin-confirm" aria-labelledby="admin-confirm-title" @cancel="approval = null">
+      <h2 id="admin-confirm-title">确认{{ approval.label }}？</h2>
+      <strong>{{ approval.version.name }} · v{{ approval.version.version }}</strong>
+      <p v-if="approval.unpublish">下架后将停止接受新邀请，已有对局不受影响。</p>
+      <p v-else-if="approval.current">将替换当前的 v{{ approval.current.version }}，已有对局继续使用原版本。</p>
+      <p v-else>新邀请将使用此版本，已有对局不受影响。</p>
+      <p v-if="!approval.unpublish && !playerAvailable">桌宠大厅尚未开放，玩家暂时无法看到这个版本。</p>
       <div class="admin-actions">
-        <button class="btn btn-light" @click="approval = null">取消</button>
-        <button class="btn btn-primary" @click="apply">确认</button>
+        <button autofocus class="btn btn-light" @click="approval = null">取消</button>
+        <button class="btn btn-primary" @click="apply">确认{{ approval.label }}</button>
       </div>
     </dialog>
   </main>
